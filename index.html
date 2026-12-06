@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1820">
+<title>DSP audio</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1820;--screen:#0a1219;--line:#243545;--line2:#3a566c;--text:#e6eef4;--mute:#8aa0b2;--curve:#6fd0ff;--hot:#ffb85c;--ok:#7fe0b0;--bad:#ff8577}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 "Roboto Flex",Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+body{max-width:640px;margin:0 auto;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+input::placeholder{color:var(--mute);font-weight:400}
+
+header{display:flex;align-items:center;gap:10px;padding:12px 16px 6px;flex-wrap:wrap}
+h1{font-size:18px;font-weight:600;margin:0;flex:1;min-width:0;white-space:nowrap}
+header .seg button{padding:0 10px}
+header .btn{padding:0 12px}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line2);background:transparent;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--curve);border-color:var(--curve);color:#05202e;font-weight:600}
+.btn.sq{width:44px;min-width:44px;padding:0;border-radius:10px;color:var(--text)}
+.status{display:flex;align-items:center;gap:8px;padding:0 16px 10px;color:var(--mute);font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line2);flex:none}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:transparent;cursor:pointer;color:var(--mute)}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed=true]{background:var(--line);color:var(--text)}
+.seg button:disabled{opacity:.4;cursor:default}
+.seg.fill{display:flex;margin:10px 16px 0}.seg.fill button{flex:1;padding:0 6px}
+
+.screen{background:var(--screen);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+canvas{display:block;width:100%;height:250px;touch-action:none;user-select:none;-webkit-user-select:none}
+
+.chrow{display:flex;gap:10px;align-items:center;margin:10px 16px 0}
+.chrow .seg{flex:1}.chrow .seg button{flex:1;padding:0 6px}
+.chin{width:96px;min-height:44px;text-align:center;background:var(--screen);border:1px solid var(--line2);border-radius:10px;padding:0 8px;font-weight:600;text-transform:uppercase}
+.chin::placeholder{text-transform:none}
+
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line2);background:transparent;cursor:pointer;color:var(--text)}
+.chips button.off{color:var(--mute);border-style:dashed}
+.chips button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
+
+.tabs{display:flex;margin-top:10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;min-height:48px;padding:0 10px;border:0;background:transparent;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--curve)}
+
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 12px;padding:8px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row>label,.row>span.l{color:var(--mute)}
+.row input[type=range]{grid-column:1/3;width:100%;height:44px;margin:0;accent-color:var(--curve)}
+.row.mixed input[type=range]{opacity:.45}
+.row.sw{min-height:52px}
+.row.sw input{width:24px;height:24px;accent-color:var(--hot)}
+.row select{min-height:44px;background:var(--screen);border:1px solid var(--line2);border-radius:10px;padding:0 10px}
+.num{display:inline-flex;align-items:center;gap:8px;color:var(--mute)}
+.num input{width:92px;min-height:44px;text-align:right;background:var(--screen);border:1px solid var(--line2);border-radius:10px;padding:0 10px;color:var(--text);font-weight:600}
+.num input:focus-visible{border-color:var(--hot)}
+.hint{padding:0 16px 6px;color:var(--bad);font-size:14px}
+.hint:empty{display:none}
+.grp+.grp{margin-top:14px;border-top:1px solid var(--line2)}
+.note{margin:0;padding:12px 16px;color:var(--mute);font-size:14px}
+.note.mix{padding:8px 16px 0;color:var(--hot)}
+body:is([data-tab=input],[data-tab=lim],[data-tab=preset]) :is(.chrow,#chHint,.note.mix){display:none}
+.mx{display:grid;gap:8px;align-items:center;padding:14px 16px 4px}
+.mx button{min-height:52px;border-radius:10px;border:1px solid var(--line2);background:transparent;cursor:pointer;font-size:22px;color:var(--curve)}
+.mx button[aria-pressed=true]{background:var(--line);border-color:var(--curve)}
+.mh{text-align:center;color:var(--mute);font-size:14px}
+.ml{font-weight:600}
+.ms{color:var(--mute);font-size:14px;text-align:right}.ms.off{color:var(--bad)}
+.pad{padding:10px 16px}
+.slots{display:flex;flex-direction:column;gap:8px;padding:12px 16px}
+.slots button{min-height:48px;text-align:left;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:transparent;cursor:pointer}
+.slots button[aria-pressed=true]{border-color:var(--hot)}
+.slots small{color:var(--mute);margin-left:8px}
+.acts{display:flex;gap:8px;padding:0 16px 12px;flex-wrap:wrap}
+.name{width:100%;min-height:44px;background:var(--screen);border:1px solid var(--line2);border-radius:10px;padding:0 12px}
+.confirm{margin:0 16px 12px;padding:12px 14px;border:1px solid var(--hot);border-radius:12px;background:var(--screen)}
+.confirm p{margin:0 0 10px}
+.confirm .acts{padding:0}
+details{margin:16px;color:var(--mute);font-size:14px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+pre{margin:0;padding:10px 12px;background:var(--screen);border:1px solid var(--line);border-radius:10px;overflow-x:auto;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--text);min-height:40px}
+@media (prefers-reduced-motion:no-preference){.chips{scroll-behavior:smooth}}
+</style>
+</head>
+<body data-tab="eq">
+
+<header>
+  <h1>DSP audio</h1>
+  <div class="seg" id="modeSeg" aria-label="Mode koneksi">
+    <button data-mode="sim" aria-pressed="true">Simulasi</button>
+    <button data-mode="ble" aria-pressed="false">BLE</button>
+  </div>
+  <button class="btn primary" id="connBtn">Hubungkan</button>
+</header>
+<div class="status" role="status"><span class="dot" id="dot"></span><span id="statusTxt">Belum terhubung. Perubahan belum dikirim.</span></div>
+
+<div class="screen"><canvas id="cv" aria-label="Grafik respons frekuensi. Geser titik untuk mengubah frekuensi dan gain band."></canvas></div>
+
+<div class="chrow">
+  <div class="seg" id="chSeg" aria-label="Pilih output"></div>
+  <input class="chin" id="chIn" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="1 / 2 / 12" aria-label="Ketik output yang diedit: 1, 2, atau kombinasinya">
+</div>
+<div class="hint" id="chHint" role="alert"></div>
+<p class="note mix" id="mixNote" hidden>Output terpilih punya nilai berbeda (ditandai "beda"). Mengubah nilai akan menyamakannya di semua output terpilih.</p>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="input" aria-selected="false">Input</button>
+  <button data-tab="eq" aria-selected="true">EQ</button>
+  <button data-tab="filter" aria-selected="false">Filter</button>
+  <button data-tab="delay" aria-selected="false">Delay</button>
+  <button data-tab="lim" aria-selected="false">Limiter</button>
+  <button data-tab="preset" aria-selected="false">Preset</button>
+</nav>
+
+<section id="tab-input" hidden>
+  <div class="mx" id="mx" role="group" aria-label="Matriks routing: input ke output"></div>
+  <p class="note">Tiap output memilih input mana yang dikirim ke jalurnya. Kalau lebih dari satu input dipilih, sinyalnya dijumlahkan, jadi levelnya bisa naik sampai +6 dB. Turunkan gain master atau andalkan limiter supaya tidak clipping. Output tanpa input senyap.</p>
+</section>
+
+<section id="tab-eq">
+  <div class="chips" id="chips"></div>
+  <div class="seg fill" id="typeSeg" aria-label="Tipe band">
+    <button data-t="0" aria-pressed="true">Bell</button>
+    <button data-t="1" aria-pressed="false">Low shelf</button>
+    <button data-t="2" aria-pressed="false">High shelf</button>
+  </div>
+  <div style="height:6px"></div>
+  <div class="row"><label for="fNum">Frekuensi</label><span class="num"><input type="text" id="fNum" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="beda"><span>Hz</span></span><input type="range" id="fSl" min="0" max="1000" step="1" aria-label="Frekuensi, geser"></div>
+  <div class="row"><label for="gNum">Gain</label><span class="num"><button class="btn sq" id="gSign" type="button" aria-label="Balik tanda gain">±</button><input type="text" id="gNum" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="beda"><span>dB</span></span><input type="range" id="gSl" min="-15" max="15" step="0.5" aria-label="Gain, geser"></div>
+  <div class="row"><label for="qNum">Q</label><span class="num"><input type="text" id="qNum" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="beda"></span><input type="range" id="qSl" min="0" max="1000" step="1" aria-label="Q, geser"></div>
+  <div class="hint" id="eqHint" role="alert"></div>
+  <div class="row sw"><label for="bOn">Band aktif</label><input type="checkbox" id="bOn"></div>
+</section>
+
+<section id="tab-filter" hidden>
+  <div class="grp">
+    <div class="row sw"><label for="hpfOn">High-pass aktif</label><input type="checkbox" id="hpfOn"></div>
+    <div class="seg fill" id="hpfKind" aria-label="Tipe high-pass"><button data-k="0" aria-pressed="true">Butterworth</button><button data-k="1" aria-pressed="false">Linkwitz-Riley</button></div>
+    <div class="row"><label for="hpfSlope">Kemiringan</label><select id="hpfSlope"><option value="0">6 dB per oktaf</option><option value="1">12 dB per oktaf</option><option value="2">18 dB per oktaf</option><option value="3">24 dB per oktaf</option><option value="4">36 dB per oktaf</option><option value="5">48 dB per oktaf</option></select></div>
+    <div class="row"><label for="hpfNum">Cutoff high-pass</label><span class="num"><input type="text" id="hpfNum" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="beda"><span>Hz</span></span><input type="range" id="hpfF" min="0" max="1000" step="1" aria-label="Cutoff high-pass, geser"></div>
+    <div class="hint" id="hpfHint" role="alert"></div>
+  </div>
+  <div class="grp">
+    <div class="row sw"><label for="lpfOn">Low-pass aktif</label><input type="checkbox" id="lpfOn"></div>
+    <div class="seg fill" id="lpfKind" aria-label="Tipe low-pass"><button data-k="0" aria-pressed="true">Butterworth</button><button data-k="1" aria-pressed="false">Linkwitz-Riley</button></div>
+    <div class="row"><label for="lpfSlope">Kemiringan</label><select id="lpfSlope"><option value="0">6 dB per oktaf</option><option value="1">12 dB per oktaf</option><option value="2">18 dB per oktaf</option><option value="3">24 dB per oktaf</option><option value="4">36 dB per oktaf</option><option value="5">48 dB per oktaf</option></select></div>
+    <div class="row"><label for="lpfNum">Cutoff low-pass</label><span class="num"><input type="text" id="lpfNum" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="beda"><span>Hz</span></span><input type="range" id="lpfF" min="0" max="1000" step="1" aria-label="Cutoff low-pass, geser"></div>
+    <div class="hint" id="lpfHint" role="alert"></div>
+  </div>
+  <p class="note">Butterworth: -3 dB di frekuensi cutoff. Linkwitz-Riley: -6 dB di cutoff dan hanya orde genap (12, 24, 36, 48 dB per oktaf), jadi 6 dan 18 dB tidak tersedia.</p>
+</section>
+
+<section id="tab-delay" hidden>
+  <div class="row sw"><label for="dOn">Delay aktif</label><input type="checkbox" id="dOn"></div>
+  <div class="row"><label for="dNum">Waktu</label><span class="num"><input type="text" id="dNum" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="beda"><span>ms</span></span><input type="range" id="dSl" min="0" max="100" step="0.1" aria-label="Waktu delay, geser"></div>
+  <div class="row"><label for="dCm">Jarak setara</label><span class="num"><input type="text" id="dCm" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="beda"><span>cm</span></span></div>
+  <div class="hint" id="dHint" role="alert"></div>
+  <p class="note" id="dInfo"></p>
+  <div class="row sw"><label for="inv">Balik polaritas (180°)</label><input type="checkbox" id="inv"></div>
+  <p class="note">Delay adalah satu jalur tunda per output tanpa feedback, untuk menyelaraskan jarak speaker (jarak dihitung dengan kecepatan suara 343 m/s). Polaritas dibalik 180° setelah routing. Keduanya tidak mengubah grafik respons.</p>
+</section>
+
+<section id="tab-lim" hidden>
+  <div class="row sw"><label for="limOn">Limiter aktif</label><input type="checkbox" id="limOn"></div>
+  <div class="row"><label for="limTh">Threshold</label><output id="limThOut"></output><input type="range" id="limTh" min="-20" max="0" step="0.5"></div>
+  <div class="row"><label for="limRel">Release</label><output id="limRelOut"></output><input type="range" id="limRel" min="0" max="1000" step="1"></div>
+  <div class="row"><label for="master">Gain master</label><output id="masterOut"></output><input type="range" id="master" min="-30" max="6" step="0.5"></div>
+  <div class="row sw"><label for="mute">Mute</label><input type="checkbox" id="mute"></div>
+  <p class="note">Limiter, gain master, dan mute berlaku global untuk semua output.</p>
+</section>
+
+<section id="tab-preset" hidden>
+  <div class="slots" id="slots"></div>
+  <div class="pad"><input class="name" id="slotName" maxlength="16" placeholder="Nama preset" aria-label="Nama preset"></div>
+  <div class="acts">
+    <button class="btn primary" id="saveSlot">Simpan ke slot</button>
+    <button class="btn" id="loadSlot">Muat slot</button>
+    <button class="btn" id="resetAll">Reset ke datar</button>
+  </div>
+  <div class="confirm" id="confirm" role="alertdialog" aria-labelledby="confirmMsg" hidden>
+    <p id="confirmMsg"></p>
+    <div class="acts">
+      <button class="btn primary" id="confirmYes">Ya</button>
+      <button class="btn" id="confirmNo">Batal</button>
+    </div>
+  </div>
+  <div class="hint" id="presetHint" role="alert"></div>
+</section>
+
+<details>
+  <summary>Log paket</summary>
+  <pre id="log">Belum ada paket.</pre>
+  <p id="stats"></p>
+</details>
+
+<script>
+(()=>{
+'use strict';
+/* ---------- Konstanta ---------- */
+// Daftar output dan input. Untuk menambah output, tambahkan namanya di CHANNELS (format paket 4 byte memuat maksimal 3 output).
+// INPUTS adalah sumber yang bisa dipilih tiap output (dikodekan sebagai bitmask).
+const CHANNELS=['1','2'], INPUTS=['1','2'];
+const NCH=CHANNELS.length, NIN=INPUTS.length, ALL=(1<<NCH)-1;
+const FS=48000, NB=8, FMIN=20, FMAX=20000, DBR=18, C_SOUND=34.3; // C_SOUND: cm per ms pada 343 m/s
+const SLOPES=[6,12,18,24,36,48];
+// UUID harus sama dengan sketch ESP32 (NimBLE).
+const SVC='d5a10001-4f3e-4c1b-9a8e-3b5f0c7d2e11', CMD_CH='d5a10002-4f3e-4c1b-9a8e-3b5f0c7d2e11', STATE_CH='d5a10003-4f3e-4c1b-9a8e-3b5f0c7d2e11';
+const C={line:'#243545',line2:'#3a566c',mute:'#8aa0b2',curve:'#6fd0ff',hot:'#ffb85c',bg:'#0a1219'};
+const CH_COL=['#6fd0ff','#7fe0b0','#c9a8ff'];
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const on=(id,ev,fn)=>$('#'+id).addEventListener(ev,fn);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const logMap=(min,max)=>({toPos:v=>Math.round(Math.log(v/min)/Math.log(max/min)*1000),toVal:p=>min*Math.pow(max/min,p/1000)});
+const mF=logMap(20,20000), mQ=logMap(0.3,10), mHp=mF, mLp=mF, mRel=logMap(10,500);
+const fmtF=f=>f>=1000?(+(f/1000).toFixed(2))+' kHz':Math.round(f)+' Hz';
+const fmtDb=v=>(v>0?'+':'')+v.toFixed(1)+' dB';
+
+/* ---------- State ---------- */
+const DF=[50,120,250,500,1000,2500,6000,12000];
+const newCh=(_,i)=>({
+  bands:DF.map((f,i)=>({type:i===0?1:i===NB-1?2:0,f,g:0,q:1,on:true})),
+  hpf:{on:false,f:30,slope:1,kind:0}, lpf:{on:false,f:18000,slope:1,kind:0},
+  delay:{on:false,ms:0}, inv:false,
+  src:1<<(i%NIN)   // input yang dikirim ke output ini (bitmask), awalnya 1:1
+});
+const fresh=()=>({v:2,ch:CHANNELS.map(newCh),master:0,mute:false,lim:{on:true,th:-1,rel:100}});
+// mask = kanal yang sedang diedit (bit 0 = kanal pertama). sel = band terpilih.
+let state=Object.assign(fresh(),{mask:ALL,sel:0,slot:0,mode:'sim'});
+const targets=()=>CHANNELS.map((_,i)=>i).filter(i=>state.mask>>i&1);
+const maskText=m=>CHANNELS.filter((_,i)=>m>>i&1).join('+');
+const chName=i=>'Out '+CHANNELS[i], chLabel=m=>'Out '+maskText(m);
+const srcText=m=>INPUTS.some((_,j)=>m>>j&1)?'In '+INPUTS.filter((_,j)=>m>>j&1).join('+'):'Senyap';
+// Nilai bersama di semua kanal terpilih, atau MIX kalau berbeda.
+const MIX={};
+const common=get=>{const t=targets(),v=get(state.ch[t[0]]);return t.every(i=>get(state.ch[i])===v)?v:MIX};
+
+/* ---------- Protokol: paket 4 byte [cmd][idx][nilai lo][nilai hi] ----------
+   idx = (maskOutput<<5)|band ; maskOutput: bit 0 = output 1, bit 1 = output 2, bit 2 = output 3
+   0x42 = polaritas balik (1 = dibalik 180 derajat)
+   0x50 = sumber input: nilai = bitmask input (bit 0 = input 1, bit 1 = input 2), 0 = senyap
+   gain/threshold/master dalam 0,1 dB (int16), Q dalam 0,01, frekuensi dalam Hz, delay dalam 0,01 ms */
+const NAMES={1:'tipe',2:'frekuensi',3:'gain',4:'Q',5:'aktif',0x10:'HPF frekuensi',0x11:'LPF frekuensi',0x12:'HPF aktif',0x13:'LPF aktif',0x14:'HPF slope',0x15:'LPF slope',0x16:'HPF tipe',0x17:'LPF tipe',0x20:'limiter threshold',0x21:'limiter release',0x22:'limiter aktif',0x30:'gain master',0x31:'mute',0x40:'delay waktu',0x41:'delay aktif',0x42:'polaritas balik',0x50:'sumber input'};
+const pk=(cmd,idx,val)=>{val&=0xFFFF;return Uint8Array.of(cmd,idx,val&255,val>>8)};
+const cidx=(mask,band=0)=>(mask<<5)|band;
+const valFor=(cmd,b)=>({1:b.type,2:Math.round(b.f),3:Math.round(b.g*10),4:Math.round(b.q*100),5:b.on?1:0})[cmd];
+const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+function decode(b){
+  const v=b[2]|b[3]<<8, s=v>32767?v-65536:v, idx=b[1];
+  const ch=maskText(idx>>5)?chLabel(idx>>5):'?';
+  const scope=b[0]<0x10?` ${ch} band ${(idx&31)+1}`:(b[0]<0x20||b[0]===0x40||b[0]===0x41||b[0]===0x42||b[0]===0x50)?` ${ch}`:'';
+  const val=[3,0x20,0x30].includes(b[0])?(s/10).toFixed(1):b[0]===4?(v/100).toFixed(2):(b[0]===0x14||b[0]===0x15)?SLOPES[v]+' dB':(b[0]===0x16||b[0]===0x17)?['Butterworth','Linkwitz-Riley'][v]:b[0]===0x40?(v/100).toFixed(2)+' ms':b[0]===0x50?srcText(v):v;
+  return `${hex(b)}   ${NAMES[b[0]]||'?'}${scope} = ${val}`;
+}
+
+/* ---------- Transport ---------- */
+let transport=null, connected=false, sent=0, writes=0, logLines=[];
+function logPackets(bytes){
+  for(let i=0;i<bytes.length;i+=4)logLines.push(decode(bytes.slice(i,i+4)));
+  logLines=logLines.slice(-12);sent+=bytes.length;writes++;
+  $('#log').textContent=logLines.join('\n');
+  $('#stats').textContent=`Total terkirim: ${sent} byte dalam ${writes} tulis (maks. 20 byte per tulis).`;
+}
+class Mock{async connect(){} disconnect(){} send(b){logPackets(b)}}
+class Ble{
+  // Mengembalikan blob keadaan dari perangkat (DataView), atau null bila firmware tidak menyediakannya.
+  async connect(){
+    this.dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:'DSP'}],optionalServices:[SVC]});
+    this.dev.addEventListener('gattserverdisconnected',()=>{setConn(false,'Koneksi BLE terputus.')});
+    const srv=await this.dev.gatt.connect();
+    const svc=await srv.getPrimaryService(SVC);
+    this.cmd=await svc.getCharacteristic(CMD_CH);
+    this.q=Promise.resolve();
+    try{return await (await svc.getCharacteristic(STATE_CH)).readValue()}catch(e){return null}
+  }
+  disconnect(){try{this.dev.gatt.disconnect()}catch(e){}}
+  send(b){
+    logPackets(b);
+    this.q=this.q.then(()=>this.cmd.writeValueWithoutResponse(b)).catch(()=>{});
+  }
+}
+
+/* ---------- Antrean: gabung perubahan cepat, kirim paket terbaru per parameter ---------- */
+const pending=new Map(); let timer=null;
+function sendMany(pkts){
+  if(!connected||!pkts.length)return;
+  for(let i=0;i<pkts.length;i+=5){
+    transport.send(new Uint8Array(pkts.slice(i,i+5).flatMap(p=>[...p])));
+  }
+}
+function queue(key,p){pending.set(key,p);if(!timer)timer=setTimeout(flush,40)}
+function flush(){clearTimeout(timer);timer=null;const all=[...pending.values()];pending.clear();sendMany(all)}
+
+/* ---------- Perubahan parameter (berlaku untuk semua kanal terpilih) ---------- */
+const CMD_BAND={type:1,f:2,g:3,q:4,on:5};
+function bandSet(prop,val){
+  targets().forEach(i=>{state.ch[i].bands[state.sel][prop]=val});
+  const cmd=CMD_BAND[prop], b=state.ch[targets()[0]].bands[state.sel];
+  queue(`b${cmd}:${state.sel}:${state.mask}`,pk(cmd,cidx(state.mask,state.sel),valFor(cmd,b)));
+}
+function filterSet(which,prop,val){
+  targets().forEach(i=>{state.ch[i][which][prop]=val});
+  const cmd=({f:0x10,on:0x12,slope:0x14,kind:0x16})[prop]+(which==='lpf'?1:0);
+  const v=prop==='f'?Math.round(val):prop==='on'?(val?1:0):+val;
+  queue(`f${cmd}:${state.mask}`,pk(cmd,cidx(state.mask),v));
+}
+// Linkwitz-Riley hanya orde genap, jadi slope 6 dan 18 dB dinaikkan ke 12 dan 24 dB. Paket slope selalu
+// dikirim sebelum paket tipe, jadi ESP tidak pernah menerima kombinasi tidak valid. Satu paket gabungan
+// dipakai bila semua kanal terpilih punya slope yang sama, kalau tidak dikirim per kanal.
+function sendSlope(k){
+  const cmd=0x14+(k==='lpf'?1:0), sl=common(c=>c[k].slope);
+  if(sl!==MIX)queue(`f${cmd}:${state.mask}`,pk(cmd,cidx(state.mask),sl));
+  else targets().forEach(i=>queue(`f${cmd}:${1<<i}`,pk(cmd,cidx(1<<i),state.ch[i][k].slope)));
+}
+function setKind(k,kind){
+  if(kind){
+    let bumped=false;
+    targets().forEach(i=>{const x=state.ch[i][k];if(x.slope===0||x.slope===2){x.slope++;bumped=true}});
+    if(bumped)sendSlope(k);
+  }
+  filterSet(k,'kind',kind);flush();refresh();
+}
+function setSlope(k,v){
+  targets().forEach(i=>{const x=state.ch[i][k];x.slope=(x.kind===1&&(v===0||v===2))?v+1:v});
+  sendSlope(k);flush();refresh();
+}
+function delaySet(prop,val){
+  targets().forEach(i=>{state.ch[i].delay[prop]=val});
+  const cmd=prop==='on'?0x41:0x40, v=prop==='on'?(val?1:0):Math.round(val*100);
+  queue(`d${cmd}:${state.mask}`,pk(cmd,cidx(state.mask),v));
+}
+function invSet(val){
+  targets().forEach(i=>{state.ch[i].inv=val});
+  queue(`p:${state.mask}`,pk(0x42,cidx(state.mask),val?1:0));
+}
+function limSet(prop,val){
+  if(prop==='master'||prop==='mute')state[prop]=val;else state.lim[prop]=val;
+  const m={on:[0x22,v=>v?1:0],th:[0x20,v=>Math.round(v*10)],rel:[0x21,v=>Math.round(v)],master:[0x30,v=>Math.round(v*10)],mute:[0x31,v=>v?1:0]}[prop];
+  queue('l'+m[0],pk(m[0],0,m[1](val)));
+}
+function allPackets(){
+  const out=[];
+  state.ch.forEach((ch,i)=>{
+    const m=cidx(1<<i);
+    ch.bands.forEach((b,j)=>{for(const cmd of [1,2,3,4,5])out.push(pk(cmd,cidx(1<<i,j),valFor(cmd,b)))});
+    for(const k of ['hpf','lpf']){
+      const o=k==='lpf'?1:0, x=ch[k];
+      out.push(pk(0x10+o,m,Math.round(x.f)),pk(0x12+o,m,x.on?1:0),pk(0x14+o,m,x.slope),pk(0x16+o,m,x.kind));
+    }
+    out.push(pk(0x41,m,ch.delay.on?1:0),pk(0x40,m,Math.round(ch.delay.ms*100)),pk(0x50,m,ch.src),pk(0x42,m,ch.inv?1:0));
+  });
+  out.push(pk(0x22,0,state.lim.on?1:0),pk(0x20,0,Math.round(state.lim.th*10)),pk(0x21,0,Math.round(state.lim.rel)),pk(0x30,0,Math.round(state.master*10)),pk(0x31,0,state.mute?1:0));
+  return out;
+}
+const pushAll=()=>{pending.clear();sendMany(allPackets())};
+
+/* ---------- Respons biquad (RBJ cookbook) ---------- */
+function coef(type,f,g,q){
+  const w=2*Math.PI*f/FS, cs=Math.cos(w), al=Math.sin(w)/(2*q), A=Math.pow(10,g/40), sA=Math.sqrt(A);
+  switch(type){
+    case 0:return[1+al*A,-2*cs,1-al*A,1+al/A,-2*cs,1-al/A];
+    case 1:return[A*((A+1)-(A-1)*cs+2*sA*al),2*A*((A-1)-(A+1)*cs),A*((A+1)-(A-1)*cs-2*sA*al),(A+1)+(A-1)*cs+2*sA*al,-2*((A-1)+(A+1)*cs),(A+1)+(A-1)*cs-2*sA*al];
+    case 2:return[A*((A+1)+(A-1)*cs+2*sA*al),-2*A*((A-1)+(A+1)*cs),A*((A+1)+(A-1)*cs-2*sA*al),(A+1)-(A-1)*cs+2*sA*al,2*((A-1)-(A+1)*cs),(A+1)-(A-1)*cs-2*sA*al];
+    case 3:return[(1+cs)/2,-(1+cs),(1+cs)/2,1+al,-2*cs,1-al];
+    default:return[(1-cs)/2,1-cs,(1-cs)/2,1+al,-2*cs,1-al];
+  }
+}
+function coef1(hp,f){const K=Math.tan(Math.PI*f/FS);return hp?[1,-1,0,1+K,K-1,0]:[K,K,0,1+K,K-1,0]}
+function magDb(k,f){
+  const w=2*Math.PI*f/FS, c1=Math.cos(w), c2=Math.cos(2*w), s1=Math.sin(w), s2=Math.sin(2*w);
+  const nr=k[0]+k[1]*c1+k[2]*c2, ni=-(k[1]*s1+k[2]*s2), dr=k[3]+k[4]*c1+k[5]*c2, di=-(k[4]*s1+k[5]*s2);
+  return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));
+}
+// Butterworth orde n: seksi orde-1 (jika n ganjil) + biquad dengan Q = 1/(2 sin((2k-1)pi/2n)).
+function bwSecs(n){const a=[];if(n%2)a.push({o:1});for(let k=1;k<=Math.floor(n/2);k++)a.push({q:1/(2*Math.sin(Math.PI*(2*k-1)/(2*n)))});return a}
+// Linkwitz-Riley orde N = dua Butterworth orde N/2 yang dikaskade (LR2 = satu biquad Q 0,5).
+function filterSecs(x){
+  const n=SLOPES[x.slope]/6;
+  if(!x.kind)return bwSecs(n);
+  return n===2?[{q:0.5}]:[...bwSecs(n/2),...bwSecs(n/2)];
+}
+function respDb(ch,f){
+  let t=0;
+  for(const b of ch.bands)if(b.on)t+=magDb(coef(b.type,b.f,b.g,b.q),f);
+  for(const k of ['hpf','lpf']){const x=ch[k];if(x.on)for(const sc of filterSecs(x))t+=magDb(sc.o?coef1(k==='hpf',x.f):coef(k==='hpf'?3:4,x.f,0,sc.q),f)}
+  return t;
+}
+
+/* ---------- Grafik ---------- */
+const cv=$('#cv'); let geo={handles:[]}, drag=false;
+function draw(){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  if(!W||!H)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const L=34,R=10,T=10,B=20,pw=W-L-R,ph=H-T-B, lr=Math.log(FMAX/FMIN);
+  const X=f=>L+Math.log(f/FMIN)/lr*pw, Y=d=>T+(1-(d+DBR)/(2*DBR))*ph;
+  geo={L,T,pw,ph,X,Y,fromX:x=>FMIN*Math.exp((x-L)/pw*lr),fromY:y=>(1-(y-T)/ph)*2*DBR-DBR,handles:[]};
+  g.font='11px system-ui,sans-serif';g.textBaseline='middle';
+  [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(f=>{
+    g.strokeStyle=C.line;g.lineWidth=1;g.beginPath();g.moveTo(X(f),T);g.lineTo(X(f),T+ph);g.stroke();
+  });
+  [[100,'100'],[1000,'1k'],[10000,'10k']].forEach(([f,t])=>{g.fillStyle=C.mute;g.textAlign='center';g.fillText(t,X(f),H-8)});
+  [-12,-6,0,6,12].forEach(d=>{
+    g.strokeStyle=d===0?C.line2:C.line;g.beginPath();g.moveTo(L,Y(d));g.lineTo(L+pw,Y(d));g.stroke();
+    g.fillStyle=C.mute;g.textAlign='right';g.fillText(d>0?'+'+d:''+d,L-6,Y(d));
+  });
+  // Kalau semua kanal terpilih sama, gambar satu kurva. Kalau berbeda, gambar kurva tiap kanal.
+  const t=targets(), keys=t.map(i=>JSON.stringify([state.ch[i].bands,state.ch[i].hpf,state.ch[i].lpf]));
+  const same=keys.every(k=>k===keys[0]), list=same?[t[0]]:t;
+  list.forEach(ci=>{
+    const ch=state.ch[ci], pts=[];
+    for(let i=0;i<=240;i++){const f=FMIN*Math.exp(lr*i/240);pts.push([X(f),Y(respDb(ch,f))])}
+    g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+    if(same){
+      g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
+      g.lineTo(L+pw,Y(0));g.lineTo(L,Y(0));g.closePath();g.fillStyle='rgba(111,208,255,.12)';g.fill();
+    }
+    g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
+    g.strokeStyle=same?C.curve:CH_COL[ci];g.lineWidth=2;g.lineJoin='round';g.stroke();
+    g.restore();
+  });
+  list.forEach(ci=>{
+    state.ch[ci].bands.forEach((b,j)=>{
+      const x=X(b.f), y=Y(clamp(b.g,-DBR,DBR)), sel=j===state.sel;
+      geo.handles.push({j,x,y});
+      g.beginPath();g.arc(x,y,sel?10:7,0,7);
+      g.fillStyle=sel?C.hot:C.bg;g.fill();
+      g.lineWidth=2;g.strokeStyle=same?(sel?C.hot:b.on?C.curve:C.line2):CH_COL[ci];
+      if(!b.on)g.setLineDash([3,3]);g.stroke();g.setLineDash([]);
+    });
+  });
+  if(!same){
+    let lx=L+pw-8;g.textAlign='right';g.textBaseline='middle';
+    [...list].reverse().forEach(ci=>{
+      g.fillStyle=C.mute;g.fillText(chName(ci),lx,T+10);
+      lx-=g.measureText(chName(ci)).width+10;
+      g.fillStyle=CH_COL[ci];g.beginPath();g.arc(lx,T+10,4,0,7);g.fill();lx-=16;
+    });
+  }
+}
+function hit(e){
+  const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  let best=-1,bd=34;
+  geo.handles.forEach(h=>{const d=Math.hypot(h.x-x,h.y-y);if(d<bd){bd=d;best=h.j}});
+  return best;
+}
+cv.addEventListener('pointerdown',e=>{
+  const j=hit(e); if(j<0)return;
+  state.sel=j;drag=true;cv.setPointerCapture(e.pointerId);refresh();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const r=cv.getBoundingClientRect();
+  const f=clamp(geo.fromX(e.clientX-r.left),FMIN,FMAX);
+  const gn=clamp(Math.round(geo.fromY(e.clientY-r.top)*2)/2,-15,15);
+  bandSet('f',f);bandSet('g',gn);refresh();
+});
+const endDrag=()=>{if(drag){drag=false;flush()}};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+new ResizeObserver(draw).observe(cv);
+
+/* ---------- Sinkronisasi UI ---------- */
+const eqFmt=(p,v)=>p==='f'?Math.round(v):p==='g'?v.toFixed(1):v.toFixed(2);
+const fieldVal=(get,fmt)=>{const v=common(get);return v===MIX?'':fmt(v)};
+function updateUI(){
+  const t=targets(), c0=state.ch[t[0]], b0=c0.bands[state.sel];
+  let anyMix=false;
+  const M=get=>{const v=common(get);if(v===MIX)anyMix=true;return v};
+  const setIf=(id,v)=>{const el=$('#'+id);if(document.activeElement!==el)el.value=v===MIX?'':v};
+  const setCk=(id,v)=>{const el=$('#'+id);el.indeterminate=v===MIX;el.checked=v===true};
+  const rowOf=id=>$('#'+id).closest('.row');
+
+  $$('#chSeg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.m===state.mask));
+  const chIn=$('#chIn');if(document.activeElement!==chIn)chIn.value=maskText(state.mask);
+
+  $('#chips').innerHTML=Array.from({length:NB},(_,i)=>{
+    const f=M(c=>c.bands[i].f), o=M(c=>c.bands[i].on);
+    return `<button data-i="${i}" aria-pressed="${i===state.sel}" class="${o===false?'off':''}">${f===MIX?'Band '+(i+1):fmtF(f)}</button>`;
+  }).join('');
+  const ty=M(c=>c.bands[state.sel].type);
+  $$('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',ty!==MIX&&+x.dataset.t===ty));
+  const f=M(c=>c.bands[state.sel].f), g=M(c=>c.bands[state.sel].g), q=M(c=>c.bands[state.sel].q);
+  $('#fSl').value=mF.toPos(b0.f);setIf('fNum',f===MIX?MIX:eqFmt('f',f));rowOf('fSl').classList.toggle('mixed',f===MIX);
+  $('#gSl').value=b0.g;setIf('gNum',g===MIX?MIX:eqFmt('g',g));rowOf('gSl').classList.toggle('mixed',g===MIX);
+  $('#qSl').value=mQ.toPos(b0.q);setIf('qNum',q===MIX?MIX:eqFmt('q',q));rowOf('qSl').classList.toggle('mixed',q===MIX);
+  setCk('bOn',M(c=>c.bands[state.sel].on));
+
+  for(const k of ['hpf','lpf']){
+    const F=M(c=>c[k].f), kind=M(c=>c[k].kind), sl=M(c=>c[k].slope);
+    setCk(k+'On',M(c=>c[k].on));
+    $('#'+k+'F').value=mF.toPos(c0[k].f);setIf(k+'Num',F===MIX?MIX:Math.round(F));rowOf(k+'F').classList.toggle('mixed',F===MIX);
+    $$('#'+k+'Kind button').forEach(bt=>bt.setAttribute('aria-pressed',kind!==MIX&&+bt.dataset.k===kind));
+    const se=$('#'+k+'Slope');
+    if(sl===MIX)se.selectedIndex=-1;else se.value=sl;
+    se.options[0].disabled=se.options[2].disabled=kind===1;
+  }
+
+  const dms=M(c=>c.delay.ms);
+  setCk('dOn',M(c=>c.delay.on));setCk('inv',M(c=>c.inv));$('#dSl').value=c0.delay.ms;rowOf('dSl').classList.toggle('mixed',dms===MIX);
+  setIf('dNum',dms===MIX?MIX:dms.toFixed(2));setIf('dCm',dms===MIX?MIX:(dms*C_SOUND).toFixed(1));
+  if(dms===MIX)$('#dInfo').textContent='Delay tiap output berbeda. Mengubahnya akan menyamakan semua output terpilih.';
+  else{const n=Math.round(dms*FS/1000);$('#dInfo').textContent=`Efektif: ${n} sampel pada ${FS/1000} kHz = ${(n/FS*1000).toFixed(3)} ms = ${(n/FS*1000*C_SOUND).toFixed(1)} cm.`}
+
+  $('#limOn').checked=state.lim.on;
+  $('#limTh').value=state.lim.th;$('#limThOut').textContent=fmtDb(state.lim.th);
+  $('#limRel').value=mRel.toPos(state.lim.rel);$('#limRelOut').textContent=Math.round(state.lim.rel)+' ms';
+  $('#master').value=state.master;$('#masterOut').textContent=fmtDb(state.master);
+  $('#mute').checked=state.mute;
+  $('#mixNote').hidden=!anyMix;
+  updateMx();
+}
+const refresh=()=>{updateUI();draw()};
+
+/* ---------- Matriks routing (input ke output) ---------- */
+function buildMx(){
+  $('#mx').style.gridTemplateColumns=`64px repeat(${NIN},1fr) 72px`;
+  let h='<span></span>'+INPUTS.map(n=>`<span class="mh">In ${n}</span>`).join('')+'<span></span>';
+  CHANNELS.forEach((n,o)=>{
+    h+=`<span class="ml">Out ${n}</span>`
+      +INPUTS.map((m,j)=>`<button data-o="${o}" data-i="${j}" aria-pressed="false" aria-label="Out ${n} dari In ${m}"></button>`).join('')
+      +`<span class="ms" data-o="${o}"></span>`;
+  });
+  $('#mx').innerHTML=h;
+}
+function updateMx(){
+  $$('#mx button').forEach(b=>{
+    const src=state.ch[+b.dataset.o].src, act=!!(src>>+b.dataset.i&1);
+    b.setAttribute('aria-pressed',act);b.textContent=act?'\u2713':'';
+  });
+  $$('#mx .ms').forEach(s=>{const src=state.ch[+s.dataset.o].src;s.textContent=srcText(src);s.classList.toggle('off',!src)});
+}
+$('#mx').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const o=+b.dataset.o, c=state.ch[o];
+  c.src^=1<<+b.dataset.i;
+  queue('r:'+o,pk(0x50,cidx(1<<o),c.src));flush();refresh();
+});
+
+/* ---------- Pemilih output ---------- */
+$('#chSeg').innerHTML=[['Semua',ALL],...CHANNELS.map((n,i)=>[chName(i),1<<i])].map(([t,m])=>`<button data-m="${m}" aria-pressed="false">${t}</button>`).join('');
+$('#chSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){state.mask=+b.dataset.m;$('#chHint').textContent='';refresh()}});
+// Ketikan: "1", "2", "12", "1+2", "out 2", "semua". Nama output dicocokkan dari yang terpanjang.
+function parseCh(s){
+  s=s.toLowerCase().replace(/out/g,'').replace(/[\s,+&\/\-]+/g,'');
+  if(!s)return 0;
+  if(['semua','all','a','*'].includes(s))return ALL;
+  const names=CHANNELS.map((n,i)=>[n.toLowerCase(),i]).sort((a,b)=>b[0].length-a[0].length);
+  let m=0;
+  while(s){const h=names.find(([n])=>s.startsWith(n));if(!h)return 0;m|=1<<h[1];s=s.slice(h[0].length)}
+  return m;
+}
+on('chIn','change',e=>{
+  const m=parseCh(e.target.value);
+  if(m){state.mask=m;$('#chHint').textContent=''}
+  else $('#chHint').textContent=`Output tidak dikenal. Pakai ${CHANNELS.join(', ')}, kombinasinya (misalnya ${CHANNELS.join('')}), atau "semua".`;
+  e.target.value=maskText(state.mask);refresh();
+});
+on('chIn','keydown',e=>{if(e.key==='Enter')e.target.blur()});
+on('chIn','focus',e=>e.target.select());
+
+/* ---------- Event kontrol ---------- */
+$$('input[type=range]').forEach(el=>el.addEventListener('change',flush));
+on('fSl','input',e=>{bandSet('f',mF.toVal(+e.target.value));refresh()});
+on('gSl','input',e=>{bandSet('g',+e.target.value);refresh()});
+on('qSl','input',e=>{bandSet('q',+mQ.toVal(+e.target.value).toFixed(2));refresh()});
+on('bOn','change',e=>{bandSet('on',e.target.checked);flush();refresh()});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){state.sel=+b.dataset.i;refresh()}});
+$('#typeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){bandSet('type',+b.dataset.t);flush();refresh()}});
+
+// Terima "80", "2500", "2,5k", "2.5k", "2.500", "80 Hz". Hasil dalam Hz, atau NaN jika tidak valid.
+function parseFreq(s){
+  s=s.trim().toLowerCase().replace(/\s+/g,'').replace(/hz$/,'').replace(',','.');
+  const k=s.endsWith('k');if(k)s=s.slice(0,-1);
+  if(!k&&/^\d{1,2}\.\d{3}$/.test(s))s=s.replace('.','');   // "2.500" = pemisah ribuan
+  return /^\d+(\.\d+)?$/.test(s)?parseFloat(s)*(k?1000:1):NaN;
+}
+function parseNum(s){
+  s=s.trim().toLowerCase().replace(/\s+/g,'').replace(/(db|ms|cm)$/,'').replace(',','.').replace('\u2212','-');
+  return /^[+-]?\d+(\.\d+)?$/.test(s)?parseFloat(s):NaN;
+}
+const EQ_MSG={f:'Frekuensi: 20 sampai 20000 Hz, misalnya 80 atau 2,5k.',g:'Gain: -15 sampai +15 dB.',q:'Q: 0,3 sampai 10.'};
+function commitEq(p,el){
+  const v=p==='f'?parseFreq(el.value):parseNum(el.value);
+  const ok=p==='f'?v>=FMIN&&v<=FMAX:p==='g'?v>=-15&&v<=15:v>=0.3&&v<=10;
+  if(ok){
+    $('#eqHint').textContent='';
+    bandSet(p,p==='f'?Math.round(v):p==='g'?Math.round(v*10)/10:Math.round(v*100)/100);
+    flush();refresh();
+  }else $('#eqHint').textContent=EQ_MSG[p];
+  el.value=fieldVal(c=>c.bands[state.sel][p],x=>eqFmt(p,x));
+}
+['f','g','q'].forEach(p=>{
+  on(p+'Num','change',e=>commitEq(p,e.target));
+  on(p+'Num','keydown',e=>{if(e.key==='Enter')e.target.blur()});
+  on(p+'Num','focus',e=>e.target.select());
+});
+on('gSign','click',()=>{
+  const g=common(c=>c.bands[state.sel].g), base=g===MIX?state.ch[targets()[0]].bands[state.sel].g:g;
+  bandSet('g',clamp(-base,-15,15));flush();refresh();
+});
+
+function commitFreq(k,el){
+  const hint=$('#'+k+'Hint'), v=parseFreq(el.value);
+  if(v>=FMIN&&v<=FMAX){hint.textContent='';filterSet(k,'f',Math.round(v));flush();refresh()}
+  else hint.textContent='Masukkan 20 sampai 20000 Hz, misalnya 80 atau 2,5k.';
+  el.value=fieldVal(c=>c[k].f,x=>Math.round(x));
+}
+for(const k of ['hpf','lpf']){
+  on(k+'Num','change',e=>commitFreq(k,e.target));
+  on(k+'Num','keydown',e=>{if(e.key==='Enter')e.target.blur()});
+  on(k+'Num','focus',e=>e.target.select());
+  on(k+'On','change',e=>{filterSet(k,'on',e.target.checked);flush();refresh()});
+  on(k+'F','input',e=>{filterSet(k,'f',mF.toVal(+e.target.value));refresh()});
+  on(k+'Slope','change',e=>setSlope(k,+e.target.value));
+  $('#'+k+'Kind').addEventListener('click',e=>{const bt=e.target.closest('button');if(bt)setKind(k,+bt.dataset.k)});
+}
+
+on('dOn','change',e=>{delaySet('on',e.target.checked);flush();refresh()});
+on('inv','change',e=>{invSet(e.target.checked);flush();refresh()});
+on('dSl','input',e=>{delaySet('ms',Math.round(+e.target.value*100)/100);refresh()});
+function commitDelay(isCm,el){
+  const v=parseNum(el.value), ms=isCm?v/C_SOUND:v;
+  if(ms>=0&&ms<=100){$('#dHint').textContent='';delaySet('ms',Math.round(ms*100)/100);flush();refresh()}
+  else $('#dHint').textContent='Waktu: 0 sampai 100 ms, atau jarak 0 sampai 3430 cm.';
+  el.value=fieldVal(c=>c.delay.ms,x=>isCm?(x*C_SOUND).toFixed(1):x.toFixed(2));
+}
+['dNum','dCm'].forEach(id=>{
+  on(id,'change',e=>commitDelay(id==='dCm',e.target));
+  on(id,'keydown',e=>{if(e.key==='Enter')e.target.blur()});
+  on(id,'focus',e=>e.target.select());
+});
+
+on('limOn','change',e=>{limSet('on',e.target.checked);flush();refresh()});
+on('limTh','input',e=>{limSet('th',+e.target.value);refresh()});
+on('limRel','input',e=>{limSet('rel',mRel.toVal(+e.target.value));refresh()});
+on('master','input',e=>{limSet('master',+e.target.value);refresh()});
+on('mute','change',e=>{limSet('mute',e.target.checked);flush();refresh()});
+
+$('#tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  closeAsk(false);document.body.dataset.tab=b.dataset.tab;
+  $$('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['input','eq','filter','delay','lim','preset'].forEach(t=>{$('#tab-'+t).hidden=t!==b.dataset.tab});
+});
+
+/* ---------- Preset (disimpan lokal di HP) dan konfirmasi ---------- */
+let presets=[null,null,null,null];
+try{presets=JSON.parse(localStorage.getItem('dsp.presets'))||presets}catch(e){}
+const persist=()=>{try{localStorage.setItem('dsp.presets',JSON.stringify(presets))}catch(e){}};
+function renderSlots(){
+  $('#slots').innerHTML=presets.map((p,i)=>`<button data-s="${i}" aria-pressed="${i===state.slot}">${p?p.name:'Slot '+(i+1)}<small>${p?'':'kosong'}</small></button>`).join('');
+  const p=presets[state.slot];$('#slotName').value=p?p.name:'';
+}
+$('#slots').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  closeAsk(false);$('#presetHint').textContent='';state.slot=+b.dataset.s;renderSlots();
+});
+function applyData(d){
+  d=JSON.parse(JSON.stringify(d));
+  // Preset lama (sebelum ada tipe filter): slope 0/1 berarti 12/24 dB Butterworth.
+  if(d.v!==2)for(const c of d.ch)for(const k of ['hpf','lpf']){c[k].slope=c[k].slope?3:1;c[k].kind=0}
+  for(const c of d.ch){if(!c.delay)c.delay={on:false,ms:0};if(c.inv==null)c.inv=false}
+  // Preset untuk jumlah output berbeda: output kurang disalin dari output terakhir, output lebih dibuang.
+  const n0=d.ch.length;
+  while(d.ch.length<NCH)d.ch.push(JSON.parse(JSON.stringify(d.ch[d.ch.length-1])));
+  d.ch.length=NCH;
+  d.ch.forEach((c,i)=>{if(c.src==null||i>=n0)c.src=1<<(i%NIN)});   // preset lama belum punya routing
+  Object.assign(state,d);state.sel=0;refresh();pushAll();
+}
+let askFn=null, askFrom=null;
+const setActs=dis=>['saveSlot','loadSlot','resetAll'].forEach(id=>{$('#'+id).disabled=dis});
+function ask(msg,yes,fn,from){
+  askFn=fn;askFrom=from;$('#confirmMsg').textContent=msg;$('#confirmYes').textContent=yes;
+  $('#confirm').hidden=false;setActs(true);$('#confirmYes').focus();
+}
+function closeAsk(refocus){
+  askFn=null;$('#confirm').hidden=true;setActs(false);
+  if(refocus&&askFrom&&askFrom.isConnected)askFrom.focus();
+}
+on('confirmYes','click',()=>{const f=askFn;closeAsk(true);if(f)f()});
+on('confirmNo','click',()=>closeAsk(true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#confirm').hidden)closeAsk(true)});
+on('saveSlot','click',e=>{
+  const p=presets[state.slot], n=state.slot+1;
+  $('#presetHint').textContent='';
+  ask(p?`Timpa slot ${n} (${p.name}) dengan setelan sekarang?`:`Simpan setelan sekarang ke slot ${n}?`,'Ya, simpan',()=>{
+    const name=$('#slotName').value.trim()||'Preset '+n;
+    presets[state.slot]={name,data:JSON.parse(JSON.stringify({v:2,ch:state.ch,master:state.master,mute:state.mute,lim:state.lim}))};
+    persist();renderSlots();
+  },e.currentTarget);
+});
+on('loadSlot','click',e=>{
+  const p=presets[state.slot], n=state.slot+1;
+  if(!p){$('#presetHint').textContent=`Slot ${n} masih kosong.`;return}
+  $('#presetHint').textContent='';
+  ask(`Muat slot ${n} (${p.name})? Setelan sekarang diganti dan dikirim ke perangkat.`,'Ya, muat',()=>applyData(p.data),e.currentTarget);
+});
+on('resetAll','click',e=>{
+  $('#presetHint').textContent='';
+  ask('Reset semua setelan ke datar? Preset yang tersimpan tidak terhapus.','Ya, reset',()=>applyData(fresh()),e.currentTarget);
+});
+
+/* ---------- Keadaan dari perangkat (blob STATE, lihat params.h di firmware) ---------- */
+function loadState(dv){
+  const need=4+NCH*(NB*8+5+5+3+1+1)+8;
+  if(dv.byteLength!==need||dv.getUint8(0)!==1||dv.getUint8(1)!==NCH||dv.getUint8(2)!==NIN||dv.getUint8(3)!==NB)
+    throw new Error('format setelan dari perangkat tidak cocok dengan halaman ini');
+  let p=4;
+  const u8=()=>dv.getUint8(p++), u16=()=>{const v=dv.getUint16(p,true);p+=2;return v}, i16=()=>{const v=dv.getInt16(p,true);p+=2;return v};
+  const filt=()=>({on:!!u8(),f:u16(),slope:u8(),kind:u8()});
+  const ch=[];
+  for(let c=0;c<NCH;c++){
+    const bands=[];
+    for(let b=0;b<NB;b++)bands.push({type:u8(),f:u16(),g:i16()/10,q:u16()/100,on:!!u8()});
+    const hpf=filt(), lpf=filt(), dOn=!!u8(), d=u16(), inv=!!u8(), src=u8();
+    ch.push({bands,hpf,lpf,delay:{on:dOn,ms:d/100},inv,src});
+  }
+  const lim={on:!!u8(),th:i16()/10,rel:u16()}, master=i16()/10, mute=!!u8();
+  Object.assign(state,{ch,lim,master,mute,sel:0});
+}
+
+/* ---------- Koneksi ---------- */
+function setConn(v,msg){
+  connected=v;
+  $('#connBtn').textContent=v?'Putuskan':'Hubungkan';
+  $('#connBtn').classList.toggle('primary',!v);
+  $('#dot').className='dot'+(v?' ok':msg?' bad':'');
+  $('#statusTxt').textContent=msg||(v?(state.mode==='ble'?'Terhubung lewat BLE.':'Terhubung (simulasi). Paket ditampilkan di log.'):'Belum terhubung. Perubahan belum dikirim.');
+  $$('#modeSeg button').forEach(b=>b.disabled=v);
+}
+$('#modeSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||connected)return;
+  state.mode=b.dataset.mode;
+  $$('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+});
+if(!navigator.bluetooth){
+  const b=$('#modeSeg [data-mode=ble]');b.disabled=true;b.title='Web Bluetooth tidak tersedia di browser ini. Pakai Chrome di Android.';
+}
+$('#connBtn').addEventListener('click',async()=>{
+  if(connected){transport.disconnect();setConn(false);return}
+  try{
+    transport=state.mode==='ble'?new Ble():new Mock();
+    const dv=await transport.connect();
+    if(dv){loadState(dv);setConn(true,'Terhubung lewat BLE. Setelan dibaca dari perangkat.');refresh()}
+    else{setConn(true);pushAll()}
+  }catch(err){try{transport.disconnect()}catch(e){}setConn(false,'Gagal terhubung: '+(err.message||err))}
+});
+
+buildMx();renderSlots();refresh();
+})();
+</script>
+</body>
+</html>
